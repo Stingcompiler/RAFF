@@ -4,6 +4,7 @@ from __future__ import annotations
 import csv
 from typing import Any
 
+from django.conf import settings
 from django.db.models import OuterRef
 from django.http import HttpResponse
 from drf_spectacular.utils import OpenApiParameter, extend_schema
@@ -15,7 +16,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts.drf import requires
+from apps.accounts.drf import idempotency_key, requires
 from apps.accounts.models import User
 from apps.catalog.models import Category, ImportBatch, Item, ItemUnit, PriceList
 from apps.catalog.selectors import current_price_subquery, find_by_barcode, search_items
@@ -30,8 +31,13 @@ from apps.catalog.serializers import (
     ItemUpdateSerializer,
     PriceInputSerializer,
     PriceListSerializer,
+    RepricingApplySerializer,
+    RepricingOptionsSerializer,
+    RepricingPreviewSerializer,
+    RepricingResultSerializer,
+    RepricingRuleSerializer,
 )
-from apps.catalog.services import imports
+from apps.catalog.services import imports, repricing
 from apps.catalog.services.items import (
     CatalogError,
     UnitSpec,
@@ -40,6 +46,7 @@ from apps.catalog.services.items import (
     set_price,
     update_item,
 )
+from apps.sync.services.idempotency import KeyConflict
 from apps.tenancy import clock
 
 
@@ -198,6 +205,82 @@ class ItemPriceView(APIView):
         except CatalogError as exc:
             raise _error(exc) from None
         return Response(ItemDetailSerializer(_with_price(Item.objects.filter(pk=pk)).get()).data)
+
+
+def _rule(v: dict[str, Any]) -> repricing.Rule:
+    return repricing.Rule(
+        mode=v["mode"],
+        percent=v["percent"],
+        rounding=v["rounding"],
+        only_increase=v["only_increase"],
+        category=v["category"],
+        supplier_id=v["supplier_id"],
+    )
+
+
+class RepricingView(APIView):
+    """Bulk repricing: the form's defaults, and applying an approved preview."""
+
+    permission_classes = [requires("inventory.manage")]
+
+    @extend_schema(operation_id="catalog_repricing_options", responses=RepricingOptionsSerializer)
+    def get(self, request: Request) -> Response:
+        return Response(
+            {
+                "markup_pct": settings.RAFF_TARGET_MARKUP_PCT,
+                "rounding": settings.RAFF_PRICE_ROUNDING,
+                "roundings": list(repricing.ROUNDINGS),
+            }
+        )
+
+    @extend_schema(
+        operation_id="catalog_repricing_apply",
+        request=RepricingApplySerializer,
+        parameters=[
+            OpenApiParameter(
+                "Idempotency-Key", str, location=OpenApiParameter.HEADER, required=True
+            )
+        ],
+        responses=RepricingResultSerializer,
+    )
+    def post(self, request: Request) -> Response:
+        data = RepricingApplySerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        v = data.validated_data
+        assert isinstance(request.user, User)
+        try:
+            result = repricing.apply(
+                _rule(v),
+                digest=v["digest"],
+                excluded=v["excluded"],
+                idempotency_key=idempotency_key(request),
+                user=request.user,
+            )
+        except KeyConflict:
+            return Response({"detail": "idempotency_key_reused"}, status=status.HTTP_409_CONFLICT)
+        except CatalogError as exc:
+            if exc.code == "prices_changed":
+                return Response({"detail": exc.code}, status=status.HTTP_409_CONFLICT)
+            raise _error(exc) from None
+        return Response(result)
+
+
+class RepricingPreviewView(APIView):
+    """What a repricing rule would change. Writes nothing."""
+
+    permission_classes = [requires("inventory.manage")]
+
+    @extend_schema(
+        operation_id="catalog_repricing_preview",
+        request=RepricingRuleSerializer,
+        responses=RepricingPreviewSerializer,
+    )
+    def post(self, request: Request) -> Response:
+        data = RepricingRuleSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        return Response(
+            RepricingPreviewSerializer(repricing.preview(_rule(data.validated_data))).data
+        )
 
 
 class BarcodeLookupView(APIView):

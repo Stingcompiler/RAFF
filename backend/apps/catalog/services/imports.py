@@ -23,7 +23,7 @@ from django.utils import timezone
 from apps.accounts.models import User
 from apps.catalog.models import Barcode, Category, ImportBatch, Item, ItemPrice, ItemUnit
 from apps.catalog.search import normalize, search_document
-from apps.catalog.services.items import CatalogError, ensure_default_price_lists
+from apps.catalog.services.items import CatalogError, ensure_default_price_lists, lock_prices
 from apps.tenancy import clock
 
 COLUMNS = [
@@ -169,6 +169,7 @@ def apply(batch: ImportBatch, user: User) -> ImportBatch:
     if batch.status == ImportBatch.Status.APPLIED:
         return batch
     retail = ensure_default_price_lists()
+    lock_prices(retail)
     today = clock.today()
     categories: dict[str, Category] = {}
     created = updated = 0
@@ -273,15 +274,16 @@ def apply(batch: ImportBatch, user: User) -> ImportBatch:
         if sale and d["price"] is not None:
             current = (
                 ItemPrice.objects.filter(unit=sale, price_list=retail, effective_from__lte=today)
-                .order_by("-effective_from")
+                .order_by("-effective_from", "-created_at")
                 .first()
             )
             if current is None or current.price != Decimal(d["price"]):
-                ItemPrice.objects.update_or_create(
+                ItemPrice.objects.create(
                     unit=sale,
                     price_list=retail,
                     effective_from=today,
-                    defaults={"price": Decimal(d["price"]), "created_by": user},
+                    price=Decimal(d["price"]),
+                    created_by=user,
                 )
         barcodes = Barcode.objects.filter(unit__item=item).values_list("code", flat=True)
         item.search_normalized = search_document(

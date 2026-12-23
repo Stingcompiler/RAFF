@@ -10,6 +10,7 @@ from rest_framework.test import APIClient
 
 from apps.accounts.tests.test_auth import csrf_client, login
 from apps.catalog.models import Item, ItemPrice
+from apps.catalog.services import imports
 from apps.catalog.services.items import CatalogError, UnitSpec, create_item, set_price
 from apps.tenancy.context import org_context
 from tests.factories import World
@@ -130,13 +131,36 @@ def test_price_versions_are_kept(world: World, advance: Item) -> None:
         strip = advance.units.get(code="strip")
         future = dt.date.today() + dt.timedelta(days=10)
         set_price(strip, Decimal("850"), effective_from=future)
-        with pytest.raises(CatalogError, match="price_exists_for_date"):
-            set_price(strip, Decimal("900"), effective_from=future)
         assert ItemPrice.objects.filter(unit=strip).count() == 2
     client, _ = owner(world)
     detail = client.get(f"/api/v1/catalog/items/{advance.pk}/").json()
     assert detail["price"] == "800.0000"  # the future price is not current yet
     assert [p["price"] for p in detail["prices"]] == ["850.0000", "800.0000"]
+
+
+def test_price_changes_twice_in_one_day_and_keeps_every_version(
+    world: World, advance: Item
+) -> None:
+    client, csrf = owner(world)
+    url = f"/api/v1/catalog/items/{advance.pk}/prices/"
+    strip = next(u for u in client.get(url[:-7]).json()["units"] if u["code"] == "strip")
+    for price in ("900", "950", "950"):  # the repeat is a double click: no extra version
+        response = client.post(url, {"unit_id": strip["id"], "price": price}, format="json", **csrf)
+        assert response.status_code == 200, response.json()
+    detail = response.json()
+    assert detail["price"] == "950.0000"
+    assert [p["price"] for p in detail["prices"]] == ["950.0000", "900.0000", "800.0000"]
+
+
+def test_import_keeps_the_price_it_replaces_today(world: World, advance: Item) -> None:
+    with org_context(world.org.id):
+        rows = imports.export_rows()
+        rows[1][rows[0].index("price")] = "990"
+        content = "\n".join(",".join(r) for r in rows).encode()
+        batch = imports.preview("items.csv", content, world.owner)
+        imports.apply(batch, world.owner)
+        prices = ItemPrice.objects.filter(unit__item=advance).order_by("created_at")
+        assert [p.price for p in prices] == [Decimal("800"), Decimal("990")]
 
 
 def test_cashier_reads_but_cannot_create(world: World, advance: Item) -> None:

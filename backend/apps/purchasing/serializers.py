@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from decimal import Decimal
+from typing import Any
 
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
@@ -121,3 +122,29 @@ class PostResultSerializer(serializers.Serializer[None]):
     number = serializers.CharField()
     total = serializers.DecimalField(max_digits=18, decimal_places=4)
     held_lines = serializers.IntegerField()
+
+
+class ReceiptPriceSerializer(serializers.Serializer[Any]):
+    item_id = serializers.UUIDField(source="item.pk")
+    unit_id = serializers.UUIDField(source="unit.pk")
+    name_ar = serializers.CharField(source="item.name_ar")
+    name_en = serializers.CharField(source="item.name_en")
+    unit_ar = serializers.CharField(source="unit.name_ar")
+    unit_en = serializers.CharField(source="unit.name_en")
+    cost = serializers.DecimalField(max_digits=18, decimal_places=4)
+    price = serializers.DecimalField(max_digits=18, decimal_places=4, allow_null=True)
+    suggested_price = serializers.DecimalField(max_digits=18, decimal_places=4)
+    status = serializers.ChoiceField(["ok", "below_target", "below_cost", "no_price"])
+
+
+class ReceiptPriceInputSerializer(serializers.Serializer[None]):
+    unit_id = serializers.UUIDField()
+    price = serializers.DecimalField(max_digits=18, decimal_places=4, min_value=Decimal("0.0001"))
+
+
+class ReceiptPricesInputSerializer(serializers.Serializer[None]):
+    prices = ReceiptPriceInputSerializer(many=True, allow_empty=False)
+
+
+class ReceiptPricesResultSerializer(serializers.Serializer[Any]):
+    prices = serializers.IntegerField()

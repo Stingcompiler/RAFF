@@ -44,6 +44,11 @@ def ensure_default_price_lists() -> PriceList:
     return retail
 
 
+def lock_prices(price_list: PriceList) -> None:
+    """Serialize price writers: the version order is the commit order (inside a transaction)."""
+    PriceList.objects.select_for_update().get(pk=price_list.pk)
+
+
 def refresh_search(item: Item) -> None:
     barcodes = Barcode.objects.filter(unit__item=item).values_list("code", flat=True)
     item.search_normalized = search_document(
@@ -162,15 +167,22 @@ def set_price(
     effective_from: dt.date | None = None,
     user: User | None = None,
 ) -> ItemPrice:
-    """Record a new price version; the same day replaces nothing, it is refused."""
+    """Record a new price version; earlier versions stay, also those of the same day.
+
+    Repeating the newest version of that day (a double click, a resend) adds nothing.
+    """
     if price < 0:
         raise CatalogError("price_negative")
     price_list = price_list or ensure_default_price_lists()
     effective_from = effective_from or clock.today()
-    if ItemPrice.objects.filter(
-        price_list=price_list, unit=unit, effective_from=effective_from
-    ).exists():
-        raise CatalogError("price_exists_for_date")
+    lock_prices(price_list)
+    newest: ItemPrice | None = (
+        ItemPrice.objects.filter(price_list=price_list, unit=unit, effective_from=effective_from)
+        .order_by("-created_at")
+        .first()
+    )
+    if newest is not None and newest.price == money(price):
+        return newest
     version: ItemPrice = ItemPrice.objects.create(
         price_list=price_list,
         unit=unit,

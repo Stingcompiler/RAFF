@@ -12,6 +12,7 @@ from apps.catalog.models import Item, ItemUnit, PriceList
 from apps.catalog.selectors import current_price
 from apps.catalog.services.items import ensure_default_price_lists
 from apps.finance.money import money
+from apps.inventory.selectors import latest_costs
 
 
 class PricingError(Exception):
@@ -114,3 +115,14 @@ def quote(lines: list[LineRequest], *, can_discount: bool) -> Quote:
     subtotal = sum((p.line_subtotal for p in priced), Decimal(0))
     discount_total = sum((p.discount for p in priced), Decimal(0))
     return Quote(priced, subtotal, discount_total, subtotal - discount_total)
+
+
+def below_cost(q: Quote) -> set[int]:
+    """Line numbers sold for less than their newest cost (a warning; it never blocks a sale)."""
+    costs = latest_costs({line.item.pk for line in q.lines})
+    return {
+        line.line_no
+        for line in q.lines
+        if line.item.pk in costs
+        and line.line_total < money(costs[line.item.pk] * line.base_quantity)
+    }
