@@ -346,6 +346,41 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/catalog/repricing/": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** @description Bulk repricing: the form's defaults, and applying an approved preview. */
+    get: operations["catalog_repricing_options"];
+    put?: never;
+    /** @description Bulk repricing: the form's defaults, and applying an approved preview. */
+    post: operations["catalog_repricing_apply"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/catalog/repricing/preview/": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** @description What a repricing rule would change. Writes nothing. */
+    post: operations["catalog_repricing_preview"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/couriers/": {
     parameters: {
       query?: never;
@@ -1138,6 +1173,24 @@ export interface paths {
     put?: never;
     /** @description Post (approve) a draft receipt. Requires an Idempotency-Key header. */
     post: operations["receipts_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/purchasing/receipts/{id}/prices/": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** @description Selling prices of a receipt's items against their landed cost. */
+    get: operations["receipts_prices_list"];
+    put?: never;
+    /** @description Selling prices of a receipt's items against their landed cost. */
+    post: operations["receipts_prices_set"];
     delete?: never;
     options?: never;
     head?: never;
@@ -2226,6 +2279,12 @@ export interface components {
     MissingItem: {
       query: string;
     };
+    /**
+     * @description * `percent` - percent
+     *     * `markup` - markup
+     * @enum {string}
+     */
+    ModeEnum: "percent" | "markup";
     Movement: {
       /** Format: uuid */
       readonly id: string;
@@ -2599,6 +2658,24 @@ export interface components {
       name_en: string;
       is_default?: boolean;
     };
+    PriceRow: {
+      /** Format: uuid */
+      item_id: string;
+      /** Format: uuid */
+      unit_id: string;
+      code: string;
+      name_ar: string;
+      name_en: string;
+      unit_ar: string;
+      unit_en: string;
+      /** Format: decimal */
+      cost: string | null;
+      /** Format: decimal */
+      old_price: string | null;
+      /** Format: decimal */
+      new_price: string;
+      below_cost: boolean;
+    };
     PublicCategory: {
       code: string;
       name_ar: string;
@@ -2747,6 +2824,7 @@ export interface components {
       line_total: string;
       available_base: number;
       base_quantity: number;
+      below_cost: boolean;
     };
     /**
      * @description * `damaged` - Damaged pack
@@ -2840,6 +2918,43 @@ export interface components {
       /** Format: date-time */
       posted_at?: string | null;
     };
+    ReceiptPrice: {
+      /** Format: uuid */
+      item_id: string;
+      /** Format: uuid */
+      unit_id: string;
+      name_ar: string;
+      name_en: string;
+      unit_ar: string;
+      unit_en: string;
+      /** Format: decimal */
+      cost: string;
+      /** Format: decimal */
+      price: string | null;
+      /** Format: decimal */
+      suggested_price: string;
+      status: components["schemas"]["ReceiptPriceStatusEnum"];
+    };
+    ReceiptPriceInput: {
+      /** Format: uuid */
+      unit_id: string;
+      /** Format: decimal */
+      price: string;
+    };
+    /**
+     * @description * `ok` - ok
+     *     * `below_target` - below_target
+     *     * `below_cost` - below_cost
+     *     * `no_price` - no_price
+     * @enum {string}
+     */
+    ReceiptPriceStatusEnum: "ok" | "below_target" | "below_cost" | "no_price";
+    ReceiptPricesInput: {
+      prices: components["schemas"]["ReceiptPriceInput"][];
+    };
+    ReceiptPricesResult: {
+      prices: number;
+    };
     /**
      * @description * `draft` - Draft
      *     * `posted` - Posted
@@ -2885,6 +3000,47 @@ export interface components {
       label_ar: string;
       label_en: string;
       kind: string;
+    };
+    RepricingApply: {
+      mode: components["schemas"]["ModeEnum"];
+      /** Format: decimal */
+      percent: string;
+      rounding: components["schemas"]["RoundingEnum"];
+      /** @default false */
+      only_increase: boolean;
+      /** @default  */
+      category: string;
+      /** Format: uuid */
+      supplier_id?: string | null;
+      digest: string;
+      excluded?: string[];
+    };
+    RepricingOptions: {
+      markup_pct: number;
+      rounding: number;
+      roundings: number[];
+    };
+    RepricingPreview: {
+      rows: components["schemas"]["PriceRow"][];
+      unchanged: number;
+      skipped: number;
+      digest: string;
+    };
+    RepricingResult: {
+      items: number;
+      prices: number;
+    };
+    RepricingRule: {
+      mode: components["schemas"]["ModeEnum"];
+      /** Format: decimal */
+      percent: string;
+      rounding: components["schemas"]["RoundingEnum"];
+      /** @default false */
+      only_increase: boolean;
+      /** @default  */
+      category: string;
+      /** Format: uuid */
+      supplier_id?: string | null;
     };
     ReturnIn: {
       /** Format: uuid */
@@ -2966,6 +3122,15 @@ export interface components {
       name_en: string;
       permissions?: string[];
     };
+    /**
+     * @description * `1` - 1
+     *     * `5` - 5
+     *     * `10` - 10
+     *     * `50` - 50
+     *     * `100` - 100
+     * @enum {integer}
+     */
+    RoundingEnum: 1 | 5 | 10 | 50 | 100;
     Sale: {
       /** Format: uuid */
       readonly id: string;
@@ -4033,6 +4198,91 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["PriceList"][];
+        };
+      };
+    };
+  };
+  catalog_repricing_options: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RepricingOptions"];
+        };
+      };
+    };
+  };
+  catalog_repricing_apply: {
+    parameters: {
+      query?: never;
+      header: {
+        "Idempotency-Key": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RepricingApply"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RepricingResult"];
+        };
+      };
+      /** @description Refused: nothing was recorded */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+      /** @description This Idempotency-Key was used for another request */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  catalog_repricing_preview: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RepricingRule"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RepricingPreview"];
         };
       };
     };
@@ -5287,6 +5537,72 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["PostResult"];
+        };
+      };
+      /** @description Refused: nothing was recorded */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+      /** @description This Idempotency-Key was used for another request */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+    };
+  };
+  receipts_prices_list: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReceiptPrice"][];
+        };
+      };
+    };
+  };
+  receipts_prices_set: {
+    parameters: {
+      query?: never;
+      header: {
+        "Idempotency-Key": string;
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ReceiptPricesInput"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReceiptPricesResult"];
         };
       };
       /** @description Refused: nothing was recorded */

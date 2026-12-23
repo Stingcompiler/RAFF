@@ -46,6 +46,7 @@ type Props = {
  */
 export function PhoneSell(props: Props) {
   const t = useTranslations("phone.sell");
+  const tPos = useTranslations("pos");
   const ar = useLocale() === "ar";
   const cur = (v: string) => money(v, ar ? "ar" : "en") || money("0", ar ? "ar" : "en");
   const [open, setOpen] = useState(false);
@@ -156,7 +157,14 @@ export function PhoneSell(props: Props) {
                 key={l.key}
                 className="flex min-h-[44px] animate-[raff-rise_.25s_ease_both] items-center gap-[12px] border-t border-border"
               >
-                <span className="min-w-0 flex-1 truncate">{pick(ar, l.item)}</span>
+                <span className="grid min-w-0 flex-1">
+                  <span className="truncate">{pick(ar, l.item)}</span>
+                  {priced?.below_cost && (
+                    <span role="note" className="text-caption font-medium text-warning-text">
+                      {tPos("belowCost")}
+                    </span>
+                  )}
+                </span>
                 <span dir="ltr" className="text-text-muted num">
                   {TIMES} {l.quantity}
                 </span>

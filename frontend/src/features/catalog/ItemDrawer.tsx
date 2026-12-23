@@ -12,7 +12,7 @@ import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/lib/cn";
 import { apiGet, apiSend } from "@/lib/api/browser";
 import type { Schemas } from "@/lib/api/types";
-import { amount } from "@/lib/format";
+import { amount, timeOfDay } from "@/lib/format";
 
 import {
   BATCH_TONE,
@@ -298,7 +298,7 @@ export function ItemDrawer({
                       key={p.id}
                       label={
                         <span className="num" dir="ltr">
-                          {p.effective_from}
+                          {[p.effective_from, timeOfDay(p.created_at)].join(" · ")}
                         </span>
                       }
                     >

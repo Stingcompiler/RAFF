@@ -344,7 +344,6 @@
       "barcode_taken": "Barcode belongs to another item",
       "base_unit_required": "Base unit is required",
       "duplicate_barcode": "Duplicate barcode",
-      "price_exists_for_date": "A price already exists for that date",
       "failed": "Could not save"
     },
     "status": {
@@ -376,7 +375,8 @@
     "releaseTitle": "Release a held batch",
     "expiry": "Expiry date",
     "released": "The batch is now sellable",
-    "yes": "● Yes — on the store"
+    "yes": "● Yes — on the store",
+    "reprice": "Reprice"
   },
   "import": {
     "title": "Import items",
@@ -417,6 +417,54 @@
       "not_utf8": "The file is not UTF-8",
       "file_too_large": "File larger than 5MB",
       "failed": "Could not read the file"
+    }
+  },
+  "repricing": {
+    "title": "Reprice items",
+    "back": "Back",
+    "rule": "Pricing rule",
+    "mode": "Method",
+    "modePercent": "Percentage on the current price",
+    "modeMarkup": "Profit above the latest cost",
+    "percent": "Percentage %",
+    "percentHelp": "For example 10 to raise, -5 to cut",
+    "markupHelp": "Price = cost + this percentage of it",
+    "rounding": "Rounding",
+    "roundOne": "To the nearest pound",
+    "roundTo": "To the nearest {step} pounds",
+    "category": "Category",
+    "allCategories": "All categories",
+    "supplier": "Supplier",
+    "allSuppliers": "All suppliers",
+    "onlyIncrease": "Never lower a price",
+    "preview": "Preview prices",
+    "previewing": "Calculating…",
+    "willChange": "Items to change",
+    "belowCost": "Below cost",
+    "unchanged": "Unchanged prices",
+    "skipped": "Items left out",
+    "skippedNote": "No price or cost to start from",
+    "review": "Review prices",
+    "apply": "Approve prices",
+    "applying": "Approving…",
+    "include": "Reprice {item}",
+    "colInclude": "Change",
+    "colItem": "Item",
+    "colUnit": "Unit",
+    "colCost": "Cost",
+    "colOld": "Current price",
+    "colNew": "New price",
+    "colNotes": "Notes",
+    "nothing": "This rule changes no price.",
+    "more": "Show more ({count})",
+    "confirmTitle": "Approve the new prices",
+    "confirmBody": "They apply at once to sales and the store. Earlier prices stay in each item’s history.",
+    "prices": "New prices",
+    "applied": "Repriced {items} items ({prices} prices)",
+    "errors": {
+      "invalid": "Check the percentage and rounding",
+      "prices_changed": "A price or cost changed after the preview, so nothing was approved. Preview again.",
+      "failed": "Could not save. The prices are not confirmed as approved; try again."
     }
   },
   "purchases": {
@@ -495,6 +543,29 @@
       "batch_expiry_mismatch": "Batch expiry differs from the recorded one",
       "discount_exceeds_line": "Discount exceeds the line value",
       "failed": "Could not save"
+    },
+    "pricing": {
+      "title": "Selling prices",
+      "draftNote": "Prices are approved after the receipt",
+      "colItem": "Item",
+      "colUnit": "Unit",
+      "colCost": "Cost",
+      "colPrice": "Current price",
+      "colSuggested": "Suggested price",
+      "colStatus": "Status",
+      "colNew": "New price",
+      "newFor": "New price — {item}, {unit}",
+      "help": "Leave a box empty to keep the current price. A new price applies at once.",
+      "save": "Approve prices",
+      "saving": "Saving…",
+      "saved": "{count} prices changed",
+      "failed": "Could not save the prices",
+      "status": {
+        "ok": "Good",
+        "below_target": "Below target profit",
+        "below_cost": "Below cost",
+        "no_price": "No price"
+      }
     }
   },
   "pos": {
@@ -640,7 +711,8 @@
     "prepaidOver": "The transfer exceeds the sale; the difference is recorded as a refund due:",
     "receiptMissing": "The sale is approved, but the receipt could not be loaded.",
     "receiptReload": "Load the receipt again",
-    "receiptLoadFailed": "The receipt could not be loaded."
+    "receiptLoadFailed": "The receipt could not be loaded.",
+    "belowCost": "▲ Price is below cost"
   },
   "returns": {
     "title": "Returns & quarantine",

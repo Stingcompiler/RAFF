@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 
 import { registerCounter, signIn } from "../support/auth";
+import { importItems, receive } from "../support/pricing";
 
 // One counter, one shift: the journeys run in order on the same device.
 test.describe.configure({ mode: "serial" });
@@ -314,6 +315,22 @@ test.describe("point of sale", () => {
     await expect(page.getByText("جهازك غير متصل الآن.")).toBeHidden();
     await expect(pay).toBeEnabled();
     await lines(page).first().getByRole("button", { name: "حذف السطر" }).click();
+  });
+
+  test("a line sold below its cost is flagged and can still be paid", async ({ page }) => {
+    const code = `LOSS-${Date.now() % 1000000}`;
+    await signIn(page, "admin");
+    await importItems(page, [{ code, name: code, price: "500", category: code.toLowerCase() }]);
+    await receive(page, code, "600", true);
+    await page.context().clearCookies();
+    await atCounter(page);
+    await search(page).fill(code);
+    await expect(page.getByRole("option", { name: new RegExp(code) })).toBeVisible();
+    await search(page).press("Enter");
+    await expect(lines(page).filter({ hasText: code })).toContainText("السعر أقل من التكلفة");
+    await expect(page.getByRole("button", { name: /^الدفع/ })).toBeEnabled();
+    // The warning shows no cost figure to the cashier.
+    await expect(lines(page).filter({ hasText: code })).not.toContainText("600");
   });
 });
 
