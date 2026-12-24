@@ -11,11 +11,17 @@ FREQUENT=0
 load_env
 require_docker
 [ -f "$KEY_FILE" ] || die "Backup key $KEY_FILE is missing."
-# One backup at a time: a frequent run that meets the nightly one simply skips this turn.
+# One backup at a time. Cron starts both kinds at 02:30: a frequent run that meets another one
+# skips its turn (the next is 15 minutes away), a full one (nightly, or before an update) waits.
 exec 9>/var/lock/raff-backup.lock 2>/dev/null || exec 9>/tmp/raff-backup.lock
-if ! flock -n 9; then
-  log "Another backup is running; skipping this one."
-  exit 0
+if [ "$FREQUENT" = 1 ]; then
+  if ! flock -n 9; then
+    log "Another backup is running; skipping this one."
+    exit 0
+  fi
+elif ! flock -w "${RAFF_BACKUP_WAIT:-900}" 9; then
+  manage record_backup failed --detail "another backup held the lock" >/dev/null 2>&1 || true
+  die "Backup failed: another backup is still running."
 fi
 DIR="${RAFF_BACKUP_DIR:-/var/backups/raff}"
 KEEP="${RAFF_BACKUP_KEEP:-14}"
