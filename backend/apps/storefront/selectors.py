@@ -69,7 +69,7 @@ def current_prices(items: list[Item]) -> dict[uuid.UUID, ItemPrice]:
         for p in ItemPrice.objects.filter(
             unit__in=list(units.values()), price_list=retail, effective_from__lte=clock.today()
         )
-        .order_by("unit_id", "-effective_from")
+        .order_by("unit_id", "-effective_from", "-created_at")
         .distinct("unit_id")
     }
     return {item_id: latest[u.pk] for item_id, u in units.items() if u.pk in latest}

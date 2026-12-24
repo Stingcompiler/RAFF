@@ -473,6 +473,82 @@ paths:
                 items:
                   $ref: '#/components/schemas/PriceList'
           description: ''
+  /api/v1/catalog/repricing/:
+    get:
+      operationId: catalog_repricing_options
+      description: 'Bulk repricing: the form''s defaults, and applying an approved
+        preview.'
+      tags:
+      - catalog
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RepricingOptions'
+          description: ''
+    post:
+      operationId: catalog_repricing_apply
+      description: 'Bulk repricing: the form''s defaults, and applying an approved
+        preview.'
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        required: true
+      tags:
+      - catalog
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RepricingApply'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RepricingResult'
+          description: ''
+        '400':
+          description: 'Refused: nothing was recorded'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: This Idempotency-Key was used for another request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/catalog/repricing/preview/:
+    post:
+      operationId: catalog_repricing_preview
+      description: What a repricing rule would change. Writes nothing.
+      tags:
+      - catalog
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RepricingRule'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RepricingPreview'
+          description: ''
   /api/v1/couriers/:
     get:
       operationId: couriers_list
@@ -1778,6 +1854,74 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PostResult'
+          description: ''
+        '400':
+          description: 'Refused: nothing was recorded'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: This Idempotency-Key was used for another request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/purchasing/receipts/{id}/prices/:
+    get:
+      operationId: receipts_prices_list
+      description: Selling prices of a receipt's items against their landed cost.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - purchasing
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ReceiptPrice'
+          description: ''
+    post:
+      operationId: receipts_prices_set
+      description: Selling prices of a receipt's items against their landed cost.
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - purchasing
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReceiptPricesInput'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReceiptPricesResult'
           description: ''
         '400':
           description: 'Refused: nothing was recorded'
@@ -4089,6 +4233,14 @@ components:
           maxLength: 120
       required:
       - query
+    ModeEnum:
+      enum:
+      - percent
+      - markup
+      type: string
+      description: |-
+        * `percent` - percent
+        * `markup` - markup
     Movement:
       type: object
       properties:
@@ -4912,6 +5064,53 @@ components:
       - id
       - name_ar
       - name_en
+    PriceRow:
+      type: object
+      properties:
+        item_id:
+          type: string
+          format: uuid
+        unit_id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name_ar:
+          type: string
+        name_en:
+          type: string
+        unit_ar:
+          type: string
+        unit_en:
+          type: string
+        cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,4})?$
+          nullable: true
+        old_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,4})?$
+          nullable: true
+        new_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,4})?$
+        below_cost:
+          type: boolean
+      required:
+      - below_cost
+      - code
+      - cost
+      - item_id
+      - name_ar
+      - name_en
+      - new_price
+      - old_price
+      - unit_ar
+      - unit_en
+      - unit_id
     PublicCategory:
       type: object
       properties:
@@ -5319,9 +5518,12 @@ components:
           type: integer
         base_quantity:
           type: integer
+        below_cost:
+          type: boolean
       required:
       - available_base
       - base_quantity
+      - below_cost
       - discount
       - line_no
       - line_subtotal
@@ -5554,6 +5756,90 @@ components:
       - line_count
       - supplier
       - supplier_invoice_no
+    ReceiptPrice:
+      type: object
+      properties:
+        item_id:
+          type: string
+          format: uuid
+        unit_id:
+          type: string
+          format: uuid
+        name_ar:
+          type: string
+        name_en:
+          type: string
+        unit_ar:
+          type: string
+        unit_en:
+          type: string
+        cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,4})?$
+        price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,4})?$
+          nullable: true
+        suggested_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,4})?$
+        status:
+          $ref: '#/components/schemas/ReceiptPriceStatusEnum'
+      required:
+      - cost
+      - item_id
+      - name_ar
+      - name_en
+      - price
+      - status
+      - suggested_price
+      - unit_ar
+      - unit_en
+      - unit_id
+    ReceiptPriceInput:
+      type: object
+      properties:
+        unit_id:
+          type: string
+          format: uuid
+        price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,4})?$
+      required:
+      - price
+      - unit_id
+    ReceiptPriceStatusEnum:
+      enum:
+      - ok
+      - below_target
+      - below_cost
+      - no_price
+      type: string
+      description: |-
+        * `ok` - ok
+        * `below_target` - below_target
+        * `below_cost` - below_cost
+        * `no_price` - no_price
+    ReceiptPricesInput:
+      type: object
+      properties:
+        prices:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReceiptPriceInput'
+      required:
+      - prices
+    ReceiptPricesResult:
+      type: object
+      properties:
+        prices:
+          type: integer
+      required:
+      - prices
     ReceiptStatusEnum:
       enum:
       - draft
@@ -5649,6 +5935,110 @@ components:
       - kind
       - label_ar
       - label_en
+    RepricingApply:
+      type: object
+      properties:
+        mode:
+          $ref: '#/components/schemas/ModeEnum'
+        percent:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,2})?$
+        rounding:
+          $ref: '#/components/schemas/RoundingEnum'
+        only_increase:
+          type: boolean
+          default: false
+        category:
+          type: string
+          default: ''
+          maxLength: 40
+        supplier_id:
+          type: string
+          format: uuid
+          nullable: true
+        digest:
+          type: string
+          maxLength: 64
+        excluded:
+          type: array
+          items:
+            type: string
+            format: uuid
+      required:
+      - digest
+      - mode
+      - percent
+      - rounding
+    RepricingOptions:
+      type: object
+      properties:
+        markup_pct:
+          type: integer
+        rounding:
+          type: integer
+        roundings:
+          type: array
+          items:
+            type: integer
+      required:
+      - markup_pct
+      - rounding
+      - roundings
+    RepricingPreview:
+      type: object
+      properties:
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/PriceRow'
+        unchanged:
+          type: integer
+        skipped:
+          type: integer
+        digest:
+          type: string
+      required:
+      - digest
+      - rows
+      - skipped
+      - unchanged
+    RepricingResult:
+      type: object
+      properties:
+        items:
+          type: integer
+        prices:
+          type: integer
+      required:
+      - items
+      - prices
+    RepricingRule:
+      type: object
+      properties:
+        mode:
+          $ref: '#/components/schemas/ModeEnum'
+        percent:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,2})?$
+        rounding:
+          $ref: '#/components/schemas/RoundingEnum'
+        only_increase:
+          type: boolean
+          default: false
+        category:
+          type: string
+          default: ''
+          maxLength: 40
+        supplier_id:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+      - mode
+      - percent
+      - rounding
     ReturnIn:
       type: object
       properties:
@@ -5864,6 +6254,20 @@ components:
       - id
       - name_ar
       - name_en
+    RoundingEnum:
+      enum:
+      - 1
+      - 5
+      - 10
+      - 50
+      - 100
+      type: integer
+      description: |-
+        * `1` - 1
+        * `5` - 5
+        * `10` - 10
+        * `50` - 50
+        * `100` - 100
     Sale:
       type: object
       properties:

@@ -19,9 +19,13 @@ from apps.purchasing.serializers import (
     PostResultSerializer,
     ReceiptInputSerializer,
     ReceiptListSerializer,
+    ReceiptPriceSerializer,
+    ReceiptPricesInputSerializer,
+    ReceiptPricesResultSerializer,
     ReceiptSerializer,
     SupplierSerializer,
 )
+from apps.purchasing.services.pricing import receipt_prices, set_receipt_prices
 from apps.purchasing.services.receiving import LineInput, ReceiptError, post_receipt, save_draft
 from apps.sync.services.idempotency import KeyConflict, KeyMissing, KeyRace, replay
 
@@ -173,4 +177,45 @@ class ReceiptPostView(APIView):
             raise _error(exc) from None
         except InsufficientStock:
             raise ValidationError({"detail": "insufficient_stock"}) from None
+        return Response(result)
+
+
+class ReceiptPricesView(APIView):
+    """Selling prices of a receipt's items against their landed cost."""
+
+    def get_permissions(self) -> list[Any]:
+        code = "inventory.manage" if self.request.method == "POST" else "inventory.view"
+        return [requires(code)()]
+
+    @extend_schema(operation_id="receipts_prices_list", responses=ReceiptPriceSerializer(many=True))
+    def get(self, request: Request, pk: str) -> Response:
+        rows = receipt_prices(_receipt(request, pk))
+        return Response(ReceiptPriceSerializer(rows, many=True).data)
+
+    @extend_schema(
+        operation_id="receipts_prices_set",
+        request=ReceiptPricesInputSerializer,
+        parameters=[
+            OpenApiParameter(
+                "Idempotency-Key", str, location=OpenApiParameter.HEADER, required=True
+            )
+        ],
+        responses=ReceiptPricesResultSerializer,
+    )
+    def post(self, request: Request, pk: str) -> Response:
+        receipt = _receipt(request, pk)
+        data = ReceiptPricesInputSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        assert isinstance(request.user, User)
+        try:
+            result = set_receipt_prices(
+                receipt,
+                {p["unit_id"]: p["price"] for p in data.validated_data["prices"]},
+                idempotency_key=idempotency_key(request),
+                user=request.user,
+            )
+        except KeyConflict:
+            return Response({"detail": "idempotency_key_reused"}, status=status.HTTP_409_CONFLICT)
+        except ReceiptError as exc:
+            raise _error(exc) from None
         return Response(result)

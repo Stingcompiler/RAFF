@@ -162,6 +162,12 @@ function InventoryDesktop({ initial, categories, canManage, canReceive }: Props)
                 >
                   {t("import")}
                 </Link>
+                <Link
+                  href="/inventory/repricing"
+                  className={cn(buttonClasses({ variant: "outline" }), "no-underline")}
+                >
+                  {t("reprice")}
+                </Link>
                 <Button onClick={() => setForm({ open: true, item: null })}>{t("newItem")}</Button>
               </>
             )}

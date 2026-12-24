@@ -43,7 +43,7 @@ from apps.sales.serializers import (
 from apps.sales.services import held as held_service
 from apps.sales.services import shifts
 from apps.sales.services.posting import PaymentRequest, SaleError, lock_candidates, post_sale
-from apps.sales.services.pricing import LineRequest, PricingError, quote
+from apps.sales.services.pricing import LineRequest, PricingError, below_cost, quote
 from apps.sales.services.receipt import receipt
 from apps.sync.services.idempotency import KeyConflict, KeyMissing, KeyRace, replay
 
@@ -124,9 +124,11 @@ class QuoteView(APIView):
         with transaction.atomic():
             # Read-only peek at stock; the posting re-checks under lock.
             candidates = lock_candidates(branch.pk, {line.item.pk for line in q.lines})
+        losing = below_cost(q)
         lines = [
             {
                 "line_no": line.line_no,
+                "below_cost": line.line_no in losing,
                 "unit_price": line.unit_price,
                 "line_subtotal": line.line_subtotal,
                 "discount": line.discount,

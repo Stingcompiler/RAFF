@@ -42,8 +42,7 @@ export function PriceDialog({
     });
     setBusy(false);
     if (!res.ok) {
-      const exists = res.error?.detail === "price_exists_for_date";
-      setError(`✕ ${exists ? t("errors.price_exists_for_date") : t("errors.failed")}`);
+      setError(`✕ ${t("errors.failed")}`);
       return;
     }
     onSaved(res.data);

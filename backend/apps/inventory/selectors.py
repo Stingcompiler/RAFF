@@ -4,6 +4,7 @@ from __future__ import annotations
 import datetime as dt
 import uuid
 from collections import defaultdict
+from collections.abc import Iterable
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
@@ -43,6 +44,16 @@ def batch_status(expiry: dt.date | None, today: dt.date, location_kind: str) -> 
     return "good"
 
 
+def latest_costs(item_ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, Decimal]:
+    """Cost per base unit of each item's newest batch: what buying it again costs."""
+    return dict(
+        Batch.objects.filter(item_id__in=list(item_ids))
+        .order_by("item_id", "-created_at")
+        .distinct("item_id")
+        .values_list("item_id", "unit_cost")
+    )
+
+
 def stock_for_items(branch: Branch, items: list[Item]) -> dict[uuid.UUID, ItemStock]:
     """Stock summary per item for one branch (one query for balances)."""
     today = clock.today()
@@ -67,9 +78,7 @@ def stock_for_items(branch: Branch, items: list[Item]) -> dict[uuid.UUID, ItemSt
         sellable[b.item_id] += b.quantity_base
         if b.batch.expiry_date and b.item_id not in expiry:
             expiry[b.item_id] = b.batch.expiry_date
-    costs: dict[uuid.UUID, Decimal] = {}
-    for batch in Batch.objects.filter(item_id__in=ids).order_by("item_id", "-created_at"):
-        costs.setdefault(batch.item_id, batch.unit_cost)
+    costs = latest_costs(ids)
     result = {}
     for item in items:
         qty = sellable[item.pk]

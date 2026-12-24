@@ -142,7 +142,8 @@ class PriceList(OrgScopedModel):
 
 
 class ItemPrice(OrgScopedModel):
-    """A price version. Never edited: a change is a new row with a later effective date."""
+    """A price version. Never edited: a change is a new row. Prices may change more than once
+    a day, so the newest row of the newest effective date is the one in force."""
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     price_list = models.ForeignKey(PriceList, on_delete=models.PROTECT, related_name="prices")
@@ -156,13 +157,9 @@ class ItemPrice(OrgScopedModel):
 
     class Meta:
         constraints = [
-            models.UniqueConstraint(
-                fields=["organization", "price_list", "unit", "effective_from"],
-                name="price_version_unique",
-            ),
             models.CheckConstraint(condition=models.Q(price__gte=0), name="price_not_negative"),
         ]
-        indexes = [models.Index(fields=["unit", "price_list", "-effective_from"])]
+        indexes = [models.Index(fields=["unit", "price_list", "-effective_from", "-created_at"])]
 
     def __str__(self) -> str:
         return f"{self.unit_id}@{self.effective_from}"

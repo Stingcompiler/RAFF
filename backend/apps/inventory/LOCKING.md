@@ -18,6 +18,12 @@ Taking them in a fixed order is what makes concurrent postings deadlock-free.
 5. **Party balances** (customer / supplier ledgers in `finance`), ordered by party id.
 6. **Shift / cash register** row last.
 
+Price writers (`set_price`, bulk repricing, receipt prices, CSV import) post no stock. They lock
+one row, the **price list** (`catalog.services.items.lock_prices`), in the place of step 1 and
+before the idempotency record, and take no balance lock. Two price changes therefore run one
+after the other, and "newest version of the day" always means the last one committed. A sale
+reads prices without that lock.
+
 Rules:
 
 - A lock covers only the row it names. `select_for_update()` next to `select_related()` (or a

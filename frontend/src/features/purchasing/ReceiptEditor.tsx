@@ -25,6 +25,7 @@ import { apiSend } from "@/lib/api/browser";
 import { amount, money } from "@/lib/format";
 
 import { LineDialog } from "./LineDialog";
+import { ReceiptPrices } from "./ReceiptPrices";
 import { SupplierDialog } from "./SupplierDialog";
 import { fromLine, type LineDraft, type Receipt, type Supplier } from "./types";
 
@@ -43,10 +44,10 @@ const field =
   "h-[44px] rounded-control border border-border-strong bg-canvas px-[12px] py-0 text-body font-normal text-text outline-none focus:border-brand focus:shadow-[0_0_0_2px_var(--color-surface),0_0_0_4px_var(--color-focus)] disabled:opacity-100";
 const label = "grid gap-[4px] type-label text-text-secondary";
 
-type Props = { initial: Receipt | null; suppliers: Supplier[] };
+type Props = { initial: Receipt | null; suppliers: Supplier[]; canSetPrices: boolean };
 
 /** Goods receipt (Raff Screens › استلام مشتريات). */
-export function ReceiptEditor({ initial, suppliers: initialSuppliers }: Props) {
+export function ReceiptEditor({ initial, suppliers: initialSuppliers, canSetPrices }: Props) {
   const t = useTranslations("purchases");
   const locale = useLocale();
   const ar = locale === "ar";
@@ -345,6 +346,11 @@ export function ReceiptEditor({ initial, suppliers: initialSuppliers }: Props) {
             <StatTile label={t("heldLines")} value={String(held)} note={t("notSellable")} />
           </div>
         </section>
+        {receipt && lines.length > 0 && (
+          <section className="col-span-12 min-w-0">
+            <ReceiptPrices receipt={receipt} canSetPrices={canSetPrices} />
+          </section>
+        )}
       </div>
       <LineDialog
         open={editing !== null}

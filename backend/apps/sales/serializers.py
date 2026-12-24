@@ -56,6 +56,7 @@ class QuoteLineSerializer(serializers.Serializer[Any]):
     line_total = serializers.DecimalField(max_digits=18, decimal_places=4)
     available_base = serializers.IntegerField()
     base_quantity = serializers.IntegerField()
+    below_cost = serializers.BooleanField()
 
 
 class QuoteSerializer(serializers.Serializer[Any]):

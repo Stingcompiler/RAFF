@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # Build context is the repository root (the pnpm lockfile lives there).
 FROM node:24.22.1-bookworm-slim AS base
-RUN npm install --global pnpm@12.4.2
+RUN npm install --global pnpm@12.10.0
 WORKDIR /workspace
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY frontend/package.json frontend/

@@ -9,6 +9,7 @@ const WIDTHS = [320, 390, 768] as const;
 const WORKSPACE = [
   "/dashboard",
   "/inventory",
+  "/inventory/repricing",
   "/purchases",
   "/purchases/new",
   "/returns",

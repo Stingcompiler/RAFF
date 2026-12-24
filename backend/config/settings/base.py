@@ -38,6 +38,10 @@ RAFF_BONUS_COST_POLICY = env("RAFF_BONUS_COST_POLICY", "distribute")
 RAFF_MAX_LINE_DISCOUNT_PCT = int(env("RAFF_MAX_LINE_DISCOUNT_PCT", "20"))
 # A batch is "near expiry" within this many days.
 RAFF_NEAR_EXPIRY_DAYS = int(env("RAFF_NEAR_EXPIRY_DAYS", "90"))
+# Selling price suggested on a goods receipt and offered by the repricing screen: profit added
+# to the landed cost, in percent, and the step it is rounded to (SDG; 1, 5, 10, 50 or 100).
+RAFF_TARGET_MARKUP_PCT = int(env("RAFF_TARGET_MARKUP_PCT", "20"))
+RAFF_PRICE_ROUNDING = int(env("RAFF_PRICE_ROUNDING", "10"))
 # A stocktake variance needs a written reason when it is at least this share of the system
 # quantity (in percent), or whenever the system quantity is zero.
 RAFF_STOCKTAKE_REASON_PCT = int(env("RAFF_STOCKTAKE_REASON_PCT", "10"))

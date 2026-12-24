@@ -16,7 +16,7 @@ def current_price_subquery(unit_ref: str, price_list: PriceList, on: dt.date) ->
         ItemPrice.objects.filter(
             unit=OuterRef(unit_ref), price_list=price_list, effective_from__lte=on
         )
-        .order_by("-effective_from")
+        .order_by("-effective_from", "-created_at")
         .values("price")[:1]
     )
 
@@ -28,7 +28,7 @@ def current_price(
         ItemPrice.objects.filter(
             unit=unit, price_list=price_list, effective_from__lte=on or clock.today()
         )
-        .order_by("-effective_from")
+        .order_by("-effective_from", "-created_at")
         .first()
     )
 

@@ -278,6 +278,14 @@ export function CartPanel(props: Props) {
                     {error}
                   </span>
                 )}
+                {ql?.below_cost && (
+                  <span
+                    role="note"
+                    className="basis-full text-caption font-medium text-warning-text"
+                  >
+                    {t("belowCost")}
+                  </span>
+                )}
               </div>
             </div>
           );

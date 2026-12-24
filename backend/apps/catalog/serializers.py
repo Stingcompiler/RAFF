@@ -1,12 +1,14 @@
 # Serializers validate shape only; business logic lives in services/.
 from __future__ import annotations
 
+from decimal import Decimal
 from typing import Any
 
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.catalog.models import Barcode, Category, ImportBatch, Item, ItemPrice, ItemUnit, PriceList
+from apps.catalog.services.repricing import ROUNDINGS
 
 
 class CategorySerializer(serializers.ModelSerializer[Category]):
@@ -101,7 +103,7 @@ class ItemDetailSerializer(ItemListSerializer):
         qs = (
             ItemPrice.objects.filter(unit__item=item)
             .select_related("price_list", "unit")
-            .order_by("-effective_from")
+            .order_by("-effective_from", "-created_at")
         )
         return list(PriceSerializer(qs[:50], many=True).data)
 
@@ -170,3 +172,51 @@ class BarcodeSerializer(serializers.ModelSerializer[Barcode]):
     class Meta:
         model = Barcode
         fields = ["id", "code"]
+
+
+class RepricingOptionsSerializer(serializers.Serializer[dict[str, Any]]):
+    markup_pct = serializers.IntegerField()
+    rounding = serializers.IntegerField()
+    roundings = serializers.ListField(child=serializers.IntegerField())
+
+
+class RepricingRuleSerializer(serializers.Serializer[None]):
+    mode = serializers.ChoiceField(["percent", "markup"])
+    percent = serializers.DecimalField(
+        max_digits=6, decimal_places=2, min_value=Decimal(-90), max_value=Decimal(500)
+    )
+    rounding = serializers.ChoiceField(ROUNDINGS)
+    only_increase = serializers.BooleanField(default=False)
+    category = serializers.CharField(max_length=40, allow_blank=True, default="")
+    supplier_id = serializers.UUIDField(required=False, allow_null=True, default=None)
+
+
+class RepricingApplySerializer(RepricingRuleSerializer):
+    digest = serializers.CharField(max_length=64)
+    excluded = serializers.ListField(child=serializers.UUIDField(), default=list)
+
+
+class PriceRowSerializer(serializers.Serializer[Any]):
+    item_id = serializers.UUIDField(source="item.pk")
+    unit_id = serializers.UUIDField(source="unit.pk")
+    code = serializers.CharField(source="item.code")
+    name_ar = serializers.CharField(source="item.name_ar")
+    name_en = serializers.CharField(source="item.name_en")
+    unit_ar = serializers.CharField(source="unit.name_ar")
+    unit_en = serializers.CharField(source="unit.name_en")
+    cost = serializers.DecimalField(max_digits=18, decimal_places=4, allow_null=True)
+    old_price = serializers.DecimalField(max_digits=18, decimal_places=4, allow_null=True)
+    new_price = serializers.DecimalField(max_digits=18, decimal_places=4)
+    below_cost = serializers.BooleanField()
+
+
+class RepricingPreviewSerializer(serializers.Serializer[Any]):
+    rows = PriceRowSerializer(many=True)
+    unchanged = serializers.IntegerField()
+    skipped = serializers.IntegerField()
+    digest = serializers.CharField()
+
+
+class RepricingResultSerializer(serializers.Serializer[Any]):
+    items = serializers.IntegerField()
+    prices = serializers.IntegerField()
