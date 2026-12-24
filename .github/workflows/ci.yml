@@ -168,6 +168,22 @@ jobs:
         run: |
           echo "BACKUP=$(sudo infra/backup/backup.sh | tail -n 1)" >> "$GITHUB_ENV"
           echo "ITEMS=$(sudo $COMPOSE exec -T postgres psql -U raff -d raff -tAc 'SELECT count(*) FROM catalog_item')" >> "$GITHUB_ENV"
+      # Cron starts the nightly and the 15-minute backup in the same minute (WO-47).
+      - name: A full backup waits for a running one, a frequent one skips
+        run: |
+          count() { sudo find "$1" -maxdepth 1 -name 'raff-*.tar.enc' 2>/dev/null | wc -l; }
+          full=$(count /var/backups/raff)
+          frequent=$(count /var/backups/raff/frequent)
+          sudo flock /var/lock/raff-backup.lock sleep 40 &
+          sleep 2
+          sudo infra/backup/backup.sh --frequent | grep -q "skipping this one"
+          test "$(count /var/backups/raff/frequent)" -eq "$frequent"
+          if sudo RAFF_BACKUP_WAIT=1 infra/backup/backup.sh; then exit 1; fi
+          test "$(count /var/backups/raff)" -eq "$full"
+          test -n "$(jobs -r)" # the lock is still held: the next line has to wait for it
+          sudo infra/backup/backup.sh
+          test "$(count /var/backups/raff)" -eq $((full + 1))
+          wait
       - name: Wipe the server (a clean replacement)
         run: |
           sudo cp infra/prod/backup.key /tmp/backup.key
